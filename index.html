@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#111418">
+<title>Recipe Scaler</title>
+<style>
+  :root{
+    --bg:#111418;
+    --panel:#1a1f26;
+    --panel-2:#222a33;
+    --line:#2d3742;
+    --text:#e8edf2;
+    --muted:#8c98a6;
+    --accent:#ff9f45;
+    --accent-dim:#5a3a1c;
+    --qty:#ffce8a;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap{max-width:680px;margin:0 auto;padding:20px 16px 48px}
+  header{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+  header .logo{font-size:26px;line-height:1}
+  header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.2px}
+  header p{margin:2px 0 0;color:var(--muted);font-size:13px}
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+    margin-bottom:16px;
+  }
+  label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:6px}
+
+  textarea{
+    width:100%;
+    min-height:150px;
+    resize:vertical;
+    background:var(--bg);
+    color:var(--text);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:12px;
+    font:15px/1.6 "SFMono-Regular",ui-monospace,Menlo,Consolas,monospace;
+  }
+  textarea:focus,input:focus{outline:none;border-color:var(--accent)}
+
+  .servings{display:flex;gap:12px;margin-top:14px}
+  .servings .field{flex:1}
+  .stepper{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+  .stepper button{
+    width:42px;border:none;background:var(--panel-2);color:var(--text);
+    font-size:22px;cursor:pointer;flex:0 0 auto;
+  }
+  .stepper button:active{background:var(--accent-dim)}
+  .stepper input{
+    flex:1;min-width:0;border:none;background:transparent;color:var(--text);
+    text-align:center;font-size:18px;font-weight:600;padding:10px 0;-moz-appearance:textfield;
+  }
+  .stepper input::-webkit-outer-spin-button,
+  .stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+
+  .ratio{text-align:center;color:var(--muted);font-size:13px;margin-top:14px}
+  .ratio b{color:var(--accent)}
+
+  .quick{display:flex;gap:10px;margin-top:12px}
+  .quick button{
+    flex:1;background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+    border-radius:10px;padding:11px;font-size:14px;font-weight:600;cursor:pointer;transition:.12s;
+  }
+  .quick button:active{background:var(--accent-dim);border-color:var(--accent)}
+
+  .seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:4px;margin-top:6px}
+  .seg button{
+    flex:1;border:none;background:transparent;color:var(--muted);
+    padding:9px 0;border-radius:7px;font-size:14px;font-weight:600;cursor:pointer;transition:.15s;
+  }
+  .seg button.active{background:var(--accent);color:#1a1200}
+
+  .results .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+  .results h2{font-size:15px;margin:0;font-weight:700}
+  .results .count{color:var(--muted);font-size:12px}
+  ul{list-style:none;margin:12px 0 0;padding:0}
+  li{
+    display:flex;align-items:baseline;gap:12px;
+    padding:11px 4px;border-bottom:1px solid var(--line);
+  }
+  li:last-child{border-bottom:none}
+  li .amount{
+    color:var(--qty);font-weight:700;white-space:nowrap;
+    flex:0 0 auto;min-width:86px;text-align:right;
+    font-variant-numeric:tabular-nums;
+  }
+  li .name{flex:1}
+  li.note{color:var(--muted);font-style:italic}
+  li.note .amount{min-width:0}
+  .empty{color:var(--muted);text-align:center;padding:26px 10px;font-size:14px}
+
+  .foot{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+  .clear{background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer;text-decoration:underline}
+  .saved{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🍳</div>
+    <div>
+      <h1>Recipe Scaler</h1>
+      <p>Paste, pick servings, cook.</p>
+    </div>
+  </header>
+
+  <div class="card">
+    <label for="ingredients">Ingredients — one per line</label>
+    <textarea id="ingredients" placeholder="2 cups flour&#10;1 1/2 tsp baking soda&#10;3/4 cup sugar&#10;100 g butter&#10;2 eggs&#10;a pinch of salt"></textarea>
+
+    <div class="servings">
+      <div class="field">
+        <label>Original servings</label>
+        <div class="stepper">
+          <button type="button" data-step="orig" data-dir="-1">−</button>
+          <input id="orig" type="number" inputmode="decimal" min="0.25" step="1" value="4">
+          <button type="button" data-step="orig" data-dir="1">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>New servings</label>
+        <div class="stepper">
+          <button type="button" data-step="dest" data-dir="-1">−</button>
+          <input id="dest" type="number" inputmode="decimal" min="0.25" step="1" value="6">
+          <button type="button" data-step="dest" data-dir="1">+</button>
+        </div>
+      </div>
+    </div>
+    <div class="ratio" id="ratio"></div>
+    <div class="quick">
+      <button type="button" data-mult="0.5">½ Half</button>
+      <button type="button" data-mult="2">×2 Double</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>Units</label>
+    <div class="seg" id="units">
+      <button type="button" data-unit="original" class="active">As written</button>
+      <button type="button" data-unit="metric">Metric</button>
+      <button type="button" data-unit="imperial">Imperial</button>
+    </div>
+  </div>
+
+  <div class="card results">
+    <div class="head">
+      <h2>Scaled recipe</h2>
+      <span class="count" id="count"></span>
+    </div>
+    <ul id="output"></ul>
+    <div class="empty" id="empty">Paste some ingredients above to get started.</div>
+  </div>
+
+  <div class="foot">
+    <button class="clear" id="clear">Clear everything</button>
+    <span class="saved" id="saved">Saved in this browser</span>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- unit definitions ---------- */
+// base: ml for volume, g for weight. system: 'imperial' | 'metric'.
+const UNITS = {
+  // volume - imperial
+  tsp:    {base:4.92892,  kind:"vol", system:"imperial", name:"tsp"},
+  tbsp:   {base:14.7868,  kind:"vol", system:"imperial", name:"tbsp"},
+  cup:    {base:236.588,  kind:"vol", system:"imperial", name:"cup"},
+  floz:   {base:29.5735,  kind:"vol", system:"imperial", name:"fl oz"},
+  pint:   {base:473.176,  kind:"vol", system:"imperial", name:"pint"},
+  quart:  {base:946.353,  kind:"vol", system:"imperial", name:"quart"},
+  gallon: {base:3785.41,  kind:"vol", system:"imperial", name:"gallon"},
+  // volume - metric
+  ml:     {base:1,        kind:"vol", system:"metric",   name:"ml"},
+  l:      {base:1000,     kind:"vol", system:"metric",   name:"l"},
+  // weight - imperial
+  oz:     {base:28.3495,  kind:"wt",  system:"imperial", name:"oz"},
+  lb:     {base:453.592,  kind:"wt",  system:"imperial", name:"lb"},
+  // weight - metric
+  g:      {base:1,        kind:"wt",  system:"metric",   name:"g"},
+  kg:     {base:1000,     kind:"wt",  system:"metric",   name:"kg"}
+};
+
+// map many spellings to a canonical key above
+const ALIASES = {
+  "teaspoon":"tsp","teaspoons":"tsp","tsp":"tsp","tsps":"tsp","t":"tsp",
+  "tablespoon":"tbsp","tablespoons":"tbsp","tbsp":"tbsp","tbsps":"tbsp","tbs":"tbsp","tb":"tbsp","T":"tbsp",
+  "cup":"cup","cups":"cup","c":"cup",
+  "floz":"floz","fl":"floz","fluidounce":"floz","fluidounces":"floz",
+  "pint":"pint","pints":"pint","pt":"pint","pts":"pint",
+  "quart":"quart","quarts":"quart","qt":"quart","qts":"quart",
+  "gallon":"gallon","gallons":"gallon","gal":"gallon","gals":"gallon",
+  "ml":"ml","milliliter":"ml","milliliters":"ml","millilitre":"ml","millilitres":"ml","cc":"ml",
+  "l":"l","liter":"l","liters":"l","litre":"l","litres":"l",
+  "oz":"oz","ounce":"oz","ounces":"oz",
+  "lb":"lb","lbs":"lb","pound":"lb","pounds":"lb",
+  "g":"g","gram":"g","grams":"g","gr":"g",
+  "kg":"kg","kilogram":"kg","kilograms":"kg","kilo":"kg","kilos":"kg"
+};
+
+// unicode fractions -> decimal
+const UNI_FRAC = {
+  "¼":"1/4","½":"1/2","¾":"3/4","⅓":"1/3","⅔":"2/3",
+  "⅛":"1/8","⅜":"3/8","⅝":"5/8","⅞":"7/8","⅕":"1/5","⅖":"2/5",
+  "⅗":"3/5","⅘":"4/5","⅙":"1/6","⅚":"5/6"
+};
+
+/* ---------- parsing ---------- */
+function parseLine(raw){
+  const line = raw.trim();
+  if(!line) return null;
+
+  // normalise unicode fractions, and "1½" -> "1 1/2"
+  let s = line.replace(/[¼½¾⅓⅔⅛⅜⅝⅞⅕⅖⅗⅘⅙⅚]/g, m => " "+UNI_FRAC[m]+" ")
+              .replace(/\s+/g," ").trim();
+
+  // capture leading quantity: mixed (1 1/2), fraction (1/2), decimal, or integer,
+  // optionally a range (2-3) -> take first number.
+  const qtyRe = /^((?:\d+\s+\d+\/\d+)|(?:\d+\/\d+)|(?:\d*\.\d+)|(?:\d+))\s*(?:[-–]\s*(?:(?:\d+\s+\d+\/\d+)|(?:\d+\/\d+)|(?:\d*\.\d+)|(?:\d+)))?/;
+  const m = s.match(qtyRe);
+  if(!m){
+    // no quantity at all -> passthrough note (e.g. "a pinch of salt")
+    return {qty:null, unit:null, text:line};
+  }
+
+  const qty = numFromText(m[1]);
+  let rest = s.slice(m[0].length).trim();
+
+  // try to read a unit as the next token
+  let unit = null, name = rest;
+  const tok = rest.match(/^([a-zA-Z.]+)\b\.?\s*(.*)$/);
+  if(tok){
+    const cleaned = tok[1].replace(/\./g,"").toLowerCase();
+    // keep case for single-letter T/t distinction
+    const canon = ALIASES[tok[1].replace(/\./g,"")] || ALIASES[cleaned];
+    if(canon){
+      unit = canon;
+      name = tok[2];
+      // drop a leading "of"
+      name = name.replace(/^of\s+/i,"");
+    }
+  }
+
+  return {qty, unit, text:name.trim()};
+}
+
+function numFromText(t){
+  t = t.trim();
+  if(t.includes("/")){
+    const parts = t.split(/\s+/);
+    if(parts.length===2){ // mixed
+      const [n,d] = parts[1].split("/").map(Number);
+      return Number(parts[0]) + n/d;
+    }
+    const [n,d] = t.split("/").map(Number);
+    return n/d;
+  }
+  return parseFloat(t);
+}
+
+/* ---------- formatting ---------- */
+// Practical kitchen fractions — snap to the nearest of these so awkward
+// ratios (e.g. x1.25) read as "1 7/8", not "1 15/16" or a long decimal.
+const NICE = [
+  {v:0,    s:""},
+  {v:1/8,  s:"1/8"},
+  {v:1/4,  s:"1/4"},
+  {v:1/3,  s:"1/3"},
+  {v:3/8,  s:"3/8"},
+  {v:1/2,  s:"1/2"},
+  {v:5/8,  s:"5/8"},
+  {v:2/3,  s:"2/3"},
+  {v:3/4,  s:"3/4"},
+  {v:7/8,  s:"7/8"},
+  {v:1,    s:""}   // rounds up into the whole number
+];
+
+function toFraction(x){
+  if(!isFinite(x)) return "0";
+  const sign = x < 0 ? "-" : "";
+  x = Math.abs(x);
+  let whole = Math.floor(x + 1e-9);
+  const frac = x - whole;
+
+  let best = NICE[0], err = Math.abs(frac);
+  for(const c of NICE){
+    const e = Math.abs(frac - c.v);
+    if(e < err - 1e-9){ err = e; best = c; }
+  }
+  if(best.v === 1){ whole += 1; best = NICE[0]; }
+
+  let str;
+  if(best.v === 0) str = String(whole);
+  else             str = whole > 0 ? `${whole} ${best.s}` : best.s;
+  return sign + str;
+}
+
+function roundMetric(x){
+  let v;
+  if(x >= 100)      v = Math.round(x/5)*5;
+  else if(x >= 20)  v = Math.round(x);
+  else if(x >= 1)   v = Math.round(x*2)/2;
+  else              v = Math.round(x*100)/100;
+  return trimNum(v);
+}
+function trimNum(v){ return parseFloat(v.toFixed(2)).toString(); }
+
+/* ---------- conversion ---------- */
+// Returns {amount:"text", unit:"text"} after scaling + system conversion.
+function render(item, ratio, system){
+  // things with no numeric quantity: just echo
+  if(item.qty === null) return {amount:"", name:item.text, note:true};
+
+  const scaled = item.qty * ratio;
+
+  // no recognised unit -> scale only, show as fraction, keep raw unit words in name
+  if(!item.unit){
+    return {amount: toFraction(scaled), name:item.text};
+  }
+
+  const u = UNITS[item.unit];
+
+  // "As written" OR target system matches source system -> keep unit, just scale
+  if(system === "original" || u.system === system){
+    const amt = u.system === "metric" ? roundMetric(scaled) : toFraction(scaled);
+    return {amount: `${amt} ${u.name}`, name:item.text};
+  }
+
+  // convert to the other system
+  const baseVal = scaled * u.base; // ml or g
+  if(system === "metric"){
+    if(u.kind === "vol"){
+      return baseVal >= 1000
+        ? {amount:`${roundMetric(baseVal/1000)} l`, name:item.text}
+        : {amount:`${roundMetric(baseVal)} ml`, name:item.text};
+    }else{
+      return baseVal >= 1000
+        ? {amount:`${roundMetric(baseVal/1000)} kg`, name:item.text}
+        : {amount:`${roundMetric(baseVal)} g`, name:item.text};
+    }
+  }else{ // imperial
+    if(u.kind === "vol"){
+      if(baseVal >= UNITS.cup.base)      return {amount:`${toFraction(baseVal/UNITS.cup.base)} cup`, name:item.text};
+      if(baseVal >= UNITS.tbsp.base)     return {amount:`${toFraction(baseVal/UNITS.tbsp.base)} tbsp`, name:item.text};
+      return {amount:`${toFraction(baseVal/UNITS.tsp.base)} tsp`, name:item.text};
+    }else{
+      return baseVal >= UNITS.lb.base
+        ? {amount:`${toFraction(baseVal/UNITS.lb.base)} lb`, name:item.text}
+        : {amount:`${toFraction(baseVal/UNITS.oz.base)} oz`, name:item.text};
+    }
+  }
+}
+
+/* ---------- state + DOM ---------- */
+const $ = id => document.getElementById(id);
+const els = {
+  ingredients:$("ingredients"), orig:$("orig"), dest:$("dest"),
+  ratio:$("ratio"), output:$("output"), empty:$("empty"),
+  count:$("count"), units:$("units")
+};
+const KEY = "recipe-scaler-v1";
+let state = {text:"", orig:4, dest:6, system:"original"};
+
+function load(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if(saved) state = Object.assign(state, saved);
+  }catch(e){}
+  els.ingredients.value = state.text;
+  els.orig.value = state.orig;
+  els.dest.value = state.dest;
+  els.units.querySelectorAll("button").forEach(b=>
+    b.classList.toggle("active", b.dataset.unit === state.system));
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+}
+
+function clampServ(v){
+  v = parseFloat(v);
+  if(!isFinite(v) || v <= 0) return null;
+  return v;
+}
+
+function update(){
+  state.text = els.ingredients.value;
+  const o = clampServ(els.orig.value);
+  const d = clampServ(els.dest.value);
+  state.orig = els.orig.value;
+  state.dest = els.dest.value;
+  save();
+
+  const ratio = (o && d) ? d/o : 1;
+  els.ratio.innerHTML = (o && d)
+    ? `Scaling <b>${trimNum(o)}</b> → <b>${trimNum(d)}</b> servings &nbsp;·&nbsp; ×${trimNum(Math.round(ratio*100)/100)}`
+    : `Enter valid servings to scale.`;
+
+  const lines = state.text.split("\n");
+  const items = lines.map(parseLine).filter(Boolean);
+
+  els.output.innerHTML = "";
+  if(items.length === 0){
+    els.empty.style.display = "block";
+    els.count.textContent = "";
+    return;
+  }
+  els.empty.style.display = "none";
+  els.count.textContent = items.length + (items.length===1?" item":" items");
+
+  for(const it of items){
+    const r = render(it, ratio, state.system);
+    const li = document.createElement("li");
+    if(r.note){
+      li.className = "note";
+      li.innerHTML = `<span class="amount"></span><span class="name">${esc(r.name)}</span>`;
+    }else{
+      li.innerHTML = `<span class="amount">${esc(r.amount)}</span><span class="name">${esc(r.name)}</span>`;
+    }
+    els.output.appendChild(li);
+  }
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"]/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+}
+
+/* ---------- events ---------- */
+els.ingredients.addEventListener("input", update);
+els.orig.addEventListener("input", update);
+els.dest.addEventListener("input", update);
+
+els.units.addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  state.system = b.dataset.unit;
+  els.units.querySelectorAll("button").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active");
+  update();
+});
+
+document.querySelectorAll("[data-mult]").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    const base = clampServ(els.orig.value) || clampServ(els.dest.value) || 1;
+    const next = base * Number(btn.dataset.mult);
+    els.dest.value = trimNum(next < 0.25 ? 0.25 : next);
+    update();
+  });
+});
+
+document.querySelectorAll("[data-step]").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    const input = $(btn.dataset.step);
+    let v = parseFloat(input.value) || 0;
+    v += Number(btn.dataset.dir);
+    if(v < 1) v = 1;
+    input.value = v;
+    update();
+  });
+});
+
+$("clear").addEventListener("click", ()=>{
+  if(!confirm("Clear the ingredients and reset?")) return;
+  state = {text:"", orig:4, dest:6, system:"original"};
+  localStorage.removeItem(KEY);
+  load();
+  update();
+});
+
+load();
+update();
+</script>
+</body>
+</html>
